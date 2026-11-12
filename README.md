@@ -346,13 +346,14 @@ My new, simplified, dotfiles
    /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
    ```
 
-1. Clone [Katapult](https://github.com/kelvinst/katapult) next to it. It has
-   nothing to build: this repo's `make install` (next step) copies its
-   `katapult-spoon.lua` into `~/.hammerspoon`, which opens Katapult links
+1. Install [Katapult](https://github.com/kelvinst/katapult): its
+   `make install` puts `katapult` in `~/.local/bin` and `katapult-spoon.lua` in
+   `~/.hammerspoon`, which `hammerspoon/init.lua` loads to open Katapult links
    without loading the page (see the step on the default browser below).
 
    ```shell
    git clone https://github.com/kelvinst/katapult.git ~/Developer/katapult
+   make -C ~/Developer/katapult install
    ```
 
 1. Clone this repo and run `make` to install:
