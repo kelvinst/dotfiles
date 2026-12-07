@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# kitty's command_on_bell (dot-n6p): turn a bell into a macOS notification
+# from kitty, so a persistent kitty alert keeps it on screen (and
+# hammerspoon/nag.lua keeps beeping) until it is dismissed.
+#
+# kitty runs this with no tty and no window id, only KITTY_CHILD_CMDLINE.
+# So: ask kitty over its remote-control socket which window rang (the one
+# whose command line matches), and write a notification escape (OSC 99) to
+# that window's tty — kitty then posts it as its own.
+set -uo pipefail
+# kitty starts it with no PATH at all.
+export PATH=${PATH:+$PATH:}/opt/homebrew/bin:/usr/bin:/bin
+
+# listen_on unix:/tmp/kitty adds kitty's pid; kitty is an ancestor, not
+# always the parent.
+socket=${KITTY_BELL_SOCKET:-}
+pid=$PPID
+while [[ -z $socket && -n $pid && $pid -gt 1 ]]; do
+  [[ -S /tmp/kitty-$pid ]] && socket=/tmp/kitty-$pid
+  pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+done
+[[ -n $socket ]] || exit 0
+
+# KITTY_CHILD_CMDLINE is the window's argv joined the way Python's
+# shlex.join does it; rebuild that from each window's cmdline to match.
+# Several windows can share one (every tab starts the same shell): prefer
+# the focused one, then the first. No match at all still notifies, through
+# the focused (or first) window.
+pick='
+  def q: if test("^[A-Za-z0-9_@%+=:,./-]+$") then .
+    else "\u0027" + gsub("\u0027"; "\u0027\"\u0027\"\u0027") + "\u0027" end;
+  [.[] | .tabs[] | .title as $tab | .windows[] | . + {tab: $tab}] as $all
+  | ([$all[] | select((.cmdline | map(q) | join(" ")) == $cmd)]
+     | if length > 0 then . else $all end) as $w
+  | first(($w[] | select(.is_focused)), $w[])
+  | "\(.pid)\t\(.tab)"
+'
+IFS=$'\t' read -r pid tab < <(
+  kitten @ --to "unix:$socket" ls 2>/dev/null |
+    jq -r --arg cmd "${KITTY_CHILD_CMDLINE:-}" "$pick"
+)
+[[ -n ${pid:-} ]] || exit 0
+
+tty=$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')
+[[ -n $tty && $tty != '??' ]] || exit 0
+
+# OSC 99 ends at ESC or BEL; keep both out of the title.
+title=$(printf '%s' "🔔 ${tab:-kitty}" | tr -d '\033\007')
+{ printf '\033]99;;%s\033\\' "$title" >"${KITTY_BELL_DEV:-/dev}/$tty"; } 2>/dev/null
+exit 0
