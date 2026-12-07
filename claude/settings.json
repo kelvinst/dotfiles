@@ -19,6 +19,15 @@
             "command": "bash \"$HOME/.claude/hooks/pkill-guard.sh\""
           }
         ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$HOME/.claude/hooks/question-bell.sh\""
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
