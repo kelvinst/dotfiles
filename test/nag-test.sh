@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Regression tests for hammerspoon/nag.lua (dot-zdq).
+#
+# Drives the module's pure timing with plain Lua, no Hammerspoon: each step
+# is whether an alert is on screen at a given second.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+LUA=${LUA:-lua}
+
+"$LUA" - "$ROOT/hammerspoon/nag.lua" <<'LUA'
+local nag = dofile(arg[1])
+local failures = 0
+
+-- steps: { visible, t }; want: the seconds at which tick returned true.
+local function case(name, steps, want)
+  local m = nag.machine(30)
+  local got = {}
+  for _, s in ipairs(steps) do
+    if m.tick(s[1], s[2]) then
+      got[#got + 1] = tostring(s[2])
+    end
+  end
+  got, want = table.concat(got, ","), table.concat(want, ",")
+  if got == want then
+    print("ok   " .. name)
+  else
+    print("FAIL " .. name .. "\n     want: " .. want .. "\n     got:  " .. got)
+    failures = failures + 1
+  end
+end
+
+local function poll(from, to, visible)
+  local steps = {}
+  for t = from, to, 3 do
+    steps[#steps + 1] = { visible, t }
+  end
+  return steps
+end
+
+case("nothing on screen never beeps", poll(0, 120, false), {})
+case("a banner gone in 6s never beeps", {
+  { true, 0 }, { true, 3 }, { true, 6 }, { false, 9 }, { false, 60 },
+}, {})
+case("an alert left up beeps every 30s", poll(0, 99, true), { 30, 60, 90 })
+case("dismissing stops the beeps", {
+  { true, 0 }, { true, 30 }, { false, 33 }, { false, 60 }, { false, 90 },
+}, { 30 })
+local again = poll(0, 33, true)
+for _, s in ipairs(poll(36, 39, false)) do again[#again + 1] = s end
+for _, s in ipairs(poll(42, 75, true)) do again[#again + 1] = s end
+case("a new alert restarts the 30s", again, { 30, 72 })
+
+os.exit(failures == 0 and 0 or 1)
+LUA

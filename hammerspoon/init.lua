@@ -11,6 +11,7 @@ for _, name in ipairs({
   "axuielement",
   "mouse",
   "screen",
+  "sound",
   "timer",
   "window",
 }) do
@@ -35,3 +36,5 @@ windowhints = require("windowhints")
 -- Double-tap Control/Command/Option for Return/Space/Backspace; replaces
 -- the old Karabiner rules (dot-p45).
 doubletap = require("doubletap").start()
+-- Beep every 30s while a persistent notification alert waits (dot-zdq).
+nag = require("nag").start()
