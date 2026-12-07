@@ -7,5 +7,16 @@
 # Headless runs (`claude -p`, the SDK) wait on nobody.
 [[ ${CLAUDE_CODE_ENTRYPOINT:-} == sdk* ]] && exit 0
 
-{ printf '\a' >/dev/tty; } 2>/dev/null
+# Claude runs hooks without a controlling terminal, so /dev/tty fails:
+# ring on the tty of the nearest ancestor that has one (claude itself).
+pid=$PPID
+for _ in 1 2 3 4 5; do
+  [[ -z $pid || $pid -le 1 ]] && break
+  tty=$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')
+  if [[ -n $tty && $tty != '??' ]]; then
+    { printf '\a' >"/dev/$tty"; } 2>/dev/null
+    break
+  fi
+  pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+done
 exit 0
