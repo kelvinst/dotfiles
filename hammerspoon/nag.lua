@@ -1,5 +1,5 @@
 -- Beep for notifications (dot-zdq). As soon as any notification shows,
--- this plays SOUND on the Mac's speakers at full volume; an app whose
+-- this plays SOUND on the Mac's speakers, loud; an app whose
 -- notification style is "Persistent" leaves its alert on screen until it is
 -- clicked or dismissed, and a single sound is easy to miss, so it beeps
 -- again every EVERY seconds for as long as one stays up.
@@ -62,22 +62,39 @@ local function speakers()
   return nil
 end
 
--- At full volume, then the speakers' own volume and mute put back once the
--- sound is over. A fresh sound each time: the shared getByName instance
--- once refused to play again. Both held on the module so neither is
+-- The sound itself always plays at full strength. The speakers' own volume
+-- goes to 100 only while other audio plays elsewhere (earphones are the
+-- default output), so nothing but the beep gets loud; while the speakers
+-- are the default output their volume is left alone. Raised, it goes back
+-- once the sound is over. A beep during a pending restore keeps the
+-- volume saved first and pushes the restore back, so the speakers can't
+-- stay at 100.
+--
+-- A fresh sound each time: the shared getByName instance once refused to
+-- play again. Sound and timer are held on the module so neither is
 -- collected mid-play.
 local function beep()
   M.sound = hs.sound.getByFile(M.SOUND)
+  M.sound:volume(1)
   local out = speakers()
   if out then
-    local volume, muted = out:outputVolume(), out:outputMuted()
-    out:setOutputMuted(false)
-    out:setOutputVolume(100)
     M.sound:device(out:uid())
-    M.restore = hs.timer.doAfter(M.sound:duration() + 0.5, function()
-      out:setOutputVolume(volume)
-      out:setOutputMuted(muted)
-    end)
+    local default = hs.audiodevice.defaultOutputDevice()
+    if not M.saved and default and default:uid() ~= out:uid() then
+      M.saved = { volume = out:outputVolume(), muted = out:outputMuted() }
+    end
+    if M.saved then
+      out:setOutputMuted(false)
+      out:setOutputVolume(100)
+      if M.restore then
+        M.restore:stop()
+      end
+      M.restore = hs.timer.doAfter(M.sound:duration() + 0.5, function()
+        out:setOutputVolume(M.saved.volume)
+        out:setOutputMuted(M.saved.muted)
+        M.saved, M.restore = nil, nil
+      end)
+    end
   end
   M.sound:play()
 end
