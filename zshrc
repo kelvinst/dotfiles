@@ -612,7 +612,9 @@ print_info_before_cmd() {
       local last_cmd=$(highlight_command $LAST_CMD)
 
       # Print the command info
-      echo "${gray}┏ running $last_cmd ${gray}(${nc}$cmd_desc${gray})$nc"
+      # print -r, not echo: zsh's echo would turn a \a or \e typed in the
+      # command into a real bell or escape (printf '\a' rang three times).
+      print -r -- "${gray}┏ running $last_cmd ${gray}(${nc}$cmd_desc${gray})$nc"
   esac
 
   # Save that a command was executed
@@ -707,7 +709,7 @@ print_info_after_cmd() {
           last_status="$bold_red$last_status$plain"
         fi
 
-        echo "$gray┗ finished $last_cmd$plain in $duration with exit code $last_status$nc"
+        print -r -- "$gray┗ finished $last_cmd$plain in $duration with exit code $last_status$nc"
     esac
 
     echo
