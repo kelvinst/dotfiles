@@ -14,6 +14,8 @@ local M = {}
 M.POLL = 1
 M.EVERY = 15
 M.SOUND = "/System/Library/Sounds/Glass.aiff"
+M.SLOW = 1
+M.BACKOFF = 15
 
 -- The pure timing, kept free of `hs` so make test can drive it.
 -- `tick(visible, now)` gets whether an alert is on screen and returns true
@@ -102,8 +104,21 @@ end
 function M.start()
   M.state = M.machine()
   -- Held on the module table: a collected timer never fires.
+  -- A call to a hung Notification Center blocks Hammerspoon's main thread
+  -- up to the AX timeout (2s, init.lua); polled every second, that would
+  -- stall every hotkey. So a slow call pauses polling for BACKOFF seconds.
   M.timer = hs.timer.doEvery(M.POLL, function()
-    if M.state.tick(visible(), hs.timer.secondsSinceEpoch()) then
+    local now = hs.timer.secondsSinceEpoch()
+    if M.pausedUntil and now < M.pausedUntil then
+      return
+    end
+    local shown = visible()
+    local after = hs.timer.secondsSinceEpoch()
+    if after - now > M.SLOW then
+      M.pausedUntil = after + M.BACKOFF
+      return
+    end
+    if M.state.tick(shown, after) then
       beep()
     end
   end)
