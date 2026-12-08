@@ -1,7 +1,8 @@
 -- Re-beep while a notification alert waits unanswered (dot-zdq). An app
 -- whose notification style is "Persistent" leaves its alert on screen until
 -- it is clicked or dismissed; a single sound is easy to miss, so this plays
--- SOUND every EVERY seconds for as long as one stays up.
+-- SOUND on the Mac's speakers, at full volume, every EVERY seconds for as
+-- long as one stays up.
 --
 -- Notification Center shows alerts in its own windows, and has none while
 -- nothing is on screen. A window still up after EVERY seconds is a
@@ -11,8 +12,8 @@
 local M = {}
 
 M.POLL = 3
-M.EVERY = 30
-M.SOUND = "Glass"
+M.EVERY = 15
+M.SOUND = "/System/Library/Sounds/Glass.aiff"
 
 -- The pure timing, kept free of `hs` so make test can drive it.
 -- `tick(visible, now)` gets whether an alert is on screen and returns true
@@ -50,14 +51,43 @@ local function visible()
   return windows ~= nil and #windows > 0
 end
 
+-- The Mac's own speakers, whatever the default output is: a beep in the
+-- AirPods is missed as soon as they come off.
+local function speakers()
+  for _, d in ipairs(hs.audiodevice.allOutputDevices()) do
+    if d:transportType() == "Built-in" then
+      return d
+    end
+  end
+  return nil
+end
+
+-- At full volume, then the speakers' own volume and mute put back once the
+-- sound is over. A fresh sound each time: the shared getByName instance
+-- once refused to play again. Both held on the module so neither is
+-- collected mid-play.
+local function beep()
+  M.sound = hs.sound.getByFile(M.SOUND)
+  local out = speakers()
+  if out then
+    local volume, muted = out:outputVolume(), out:outputMuted()
+    out:setOutputMuted(false)
+    out:setOutputVolume(100)
+    M.sound:device(out:uid())
+    M.restore = hs.timer.doAfter(M.sound:duration() + 0.5, function()
+      out:setOutputVolume(volume)
+      out:setOutputMuted(muted)
+    end)
+  end
+  M.sound:play()
+end
+
 function M.start()
   M.state = M.machine()
-  M.sound = hs.sound.getByName(M.SOUND)
   -- Held on the module table: a collected timer never fires.
   M.timer = hs.timer.doEvery(M.POLL, function()
     if M.state.tick(visible(), hs.timer.secondsSinceEpoch()) then
-      M.sound:stop()
-      M.sound:play()
+      beep()
     end
   end)
   return M

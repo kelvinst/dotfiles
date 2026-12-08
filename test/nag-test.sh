@@ -14,7 +14,7 @@ local failures = 0
 
 -- steps: { visible, t }; want: the seconds at which tick returned true.
 local function case(name, steps, want)
-  local m = nag.machine(30)
+  local m = nag.machine(15)
   local got = {}
   for _, s in ipairs(steps) do
     if m.tick(s[1], s[2]) then
@@ -42,14 +42,14 @@ case("nothing on screen never beeps", poll(0, 120, false), {})
 case("a banner gone in 6s never beeps", {
   { true, 0 }, { true, 3 }, { true, 6 }, { false, 9 }, { false, 60 },
 }, {})
-case("an alert left up beeps every 30s", poll(0, 99, true), { 30, 60, 90 })
+case("an alert left up beeps every 15s", poll(0, 48, true), { 15, 30, 45 })
 case("dismissing stops the beeps", {
-  { true, 0 }, { true, 30 }, { false, 33 }, { false, 60 }, { false, 90 },
-}, { 30 })
-local again = poll(0, 33, true)
-for _, s in ipairs(poll(36, 39, false)) do again[#again + 1] = s end
-for _, s in ipairs(poll(42, 75, true)) do again[#again + 1] = s end
-case("a new alert restarts the 30s", again, { 30, 72 })
+  { true, 0 }, { true, 15 }, { false, 18 }, { false, 30 }, { false, 45 },
+}, { 15 })
+local again = poll(0, 18, true)
+for _, s in ipairs(poll(21, 24, false)) do again[#again + 1] = s end
+for _, s in ipairs(poll(27, 45, true)) do again[#again + 1] = s end
+case("a new alert restarts the 15s", again, { 15, 42 })
 
 os.exit(failures == 0 and 0 or 1)
 LUA

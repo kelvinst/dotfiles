@@ -8,6 +8,7 @@ require("hs.ipc")
 -- the client, which re-enters hs.ipc until the Lua stack overflows.
 for _, name in ipairs({
   "application",
+  "audiodevice",
   "axuielement",
   "mouse",
   "screen",
@@ -36,5 +37,5 @@ windowhints = require("windowhints")
 -- Double-tap Control/Command/Option for Return/Space/Backspace; replaces
 -- the old Karabiner rules (dot-p45).
 doubletap = require("doubletap").start()
--- Beep every 30s while a persistent notification alert waits (dot-zdq).
+-- Beep every 15s while a persistent notification alert waits (dot-zdq).
 nag = require("nag").start()
