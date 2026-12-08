@@ -288,6 +288,12 @@ My new, simplified, dotfiles
    brew install --cask hammerspoon
    ```
 
+1. Turn on System Settings → Notifications → "Allow notifications when
+   mirroring or sharing the display". `bin/kvm` (next step) mirrors the
+   built-in onto the Dell, and while a display is mirrored macOS keeps every
+   notification off the screen — so `hammerspoon/nag.lua`, which beeps for
+   notifications it sees on screen, stays silent too.
+
 1. Set up `bin/kvm`, which hands the Dell between this Mac and the work Mac on
    its KVM (cmd-shift-d in `aerospace.toml`). `m1ddc` switches the monitor's
    input; `displayplacer` mirrors the built-in onto the Dell while the other
