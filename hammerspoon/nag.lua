@@ -1,24 +1,25 @@
--- Re-beep while a notification alert waits unanswered (dot-zdq). An app
--- whose notification style is "Persistent" leaves its alert on screen until
--- it is clicked or dismissed; a single sound is easy to miss, so this plays
--- SOUND on the Mac's speakers, at full volume, every EVERY seconds for as
--- long as one stays up.
+-- Beep for notifications (dot-zdq). As soon as any notification shows,
+-- this plays SOUND on the Mac's speakers at full volume; an app whose
+-- notification style is "Persistent" leaves its alert on screen until it is
+-- clicked or dismissed, and a single sound is easy to miss, so it beeps
+-- again every EVERY seconds for as long as one stays up.
 --
--- Notification Center shows alerts in its own windows, and has none while
--- nothing is on screen. A window still up after EVERY seconds is a
--- persistent alert: banners go away on their own well before that. The
+-- Notification Center shows notifications in its own windows, and has
+-- none while nothing is on screen. A window still up after EVERY seconds
+-- is a persistent alert: banners go away on their own well before that. The
 -- Notification Center panel (the clock click) is a window too, so it beeps
 -- if left open; closing it stops that.
 local M = {}
 
-M.POLL = 3
+M.POLL = 1
 M.EVERY = 15
 M.SOUND = "/System/Library/Sounds/Glass.aiff"
 
 -- The pure timing, kept free of `hs` so make test can drive it.
 -- `tick(visible, now)` gets whether an alert is on screen and returns true
--- when it is time to beep: every EVERY seconds after it showed up (the
--- alert made its own sound at 0), until it is gone.
+-- when it is time to beep: as soon as one shows up, then every EVERY
+-- seconds until it is gone. A new one showing while another is still up
+-- doesn't beep on its own: the window count can't tell them apart.
 function M.machine(every)
   every = every or M.EVERY
   local m = { last = nil }
@@ -28,8 +29,7 @@ function M.machine(every)
       m.last = nil
       return false
     end
-    m.last = m.last or now
-    if now - m.last >= every then
+    if not m.last or now - m.last >= every then
       m.last = now
       return true
     end

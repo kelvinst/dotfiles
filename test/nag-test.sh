@@ -39,17 +39,18 @@ local function poll(from, to, visible)
 end
 
 case("nothing on screen never beeps", poll(0, 120, false), {})
-case("a banner gone in 6s never beeps", {
+case("a banner beeps once, as it shows", {
   { true, 0 }, { true, 3 }, { true, 6 }, { false, 9 }, { false, 60 },
-}, {})
-case("an alert left up beeps every 15s", poll(0, 48, true), { 15, 30, 45 })
+}, { 0 })
+case("an alert left up beeps now, then every 15s", poll(0, 48, true),
+  { 0, 15, 30, 45 })
 case("dismissing stops the beeps", {
   { true, 0 }, { true, 15 }, { false, 18 }, { false, 30 }, { false, 45 },
-}, { 15 })
+}, { 0, 15 })
 local again = poll(0, 18, true)
 for _, s in ipairs(poll(21, 24, false)) do again[#again + 1] = s end
 for _, s in ipairs(poll(27, 45, true)) do again[#again + 1] = s end
-case("a new alert restarts the 15s", again, { 15, 42 })
+case("a new alert beeps and restarts the 15s", again, { 0, 15, 27, 42 })
 
 os.exit(failures == 0 and 0 or 1)
 LUA
