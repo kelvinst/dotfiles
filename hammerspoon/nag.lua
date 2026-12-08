@@ -6,9 +6,9 @@
 --
 -- Notification Center shows notifications in its own windows, and has
 -- none while nothing is on screen. A window still up after EVERY seconds
--- is a persistent alert: banners go away on their own well before that. The
--- Notification Center panel (the clock click) is a window too, so it beeps
--- if left open; closing it stops that.
+-- is a persistent alert: banners go away on their own well before that.
+-- The Notification Center list (the clock click) is a window too; nothing
+-- beeps while it is open.
 local M = {}
 
 M.POLL = 1
@@ -56,19 +56,25 @@ end
 -- key there. The ", stacked" stays in the key: a second notification with
 -- the same text as the first still beeps, as it turns the stack into a
 -- stacked one. A third identical one in a row doesn't.
-local function notifications(el, keys, depth)
+--
+-- The list (the clock click) shares the window and the subroles, plus a
+-- heading and a Clear All button no pop-up has: an AXHeading marks it, in
+-- `found.list`.
+local function notifications(el, found, depth)
   if depth > 12 then
-    return keys
+    return found
   end
+  local role = el:attributeValue("AXRole") or ""
   local sub = el:attributeValue("AXSubrole") or ""
-  if sub:find("^AXNotificationCenter") then
-    local desc = el:attributeValue("AXDescription") or sub
-    keys[#keys + 1] = desc
+  if role == "AXHeading" then
+    found.list = true
+  elseif sub:find("^AXNotificationCenter") then
+    found[#found + 1] = el:attributeValue("AXDescription") or sub
   end
   for _, child in ipairs(el:attributeValue("AXChildren") or {}) do
-    notifications(child, keys, depth + 1)
+    notifications(child, found, depth + 1)
   end
-  return keys
+  return found
 end
 
 -- Notification Center's windows and what they show, read on each poll: it
@@ -83,11 +89,11 @@ local function onScreen()
   if not windows or #windows == 0 then
     return false, {}
   end
-  local keys = {}
+  local found = {}
   for _, w in ipairs(windows) do
-    notifications(w, keys, 0)
+    notifications(w, found, 0)
   end
-  return true, keys
+  return true, found
 end
 
 -- The Mac's own speakers, whatever the default output is: a beep in the
@@ -153,6 +159,12 @@ function M.start()
     local after = hs.timer.secondsSinceEpoch()
     if after - now > M.SLOW then
       M.pausedUntil = after + M.BACKOFF
+      return
+    end
+    -- While the list is open nothing beeps: you're reading it, and its
+    -- history isn't new. The state is left alone, so closing it neither
+    -- beeps for what you just scrolled past nor forgets an alert still up.
+    if shown.list then
       return
     end
     if M.state.tick(up, after, shown) then
