@@ -541,7 +541,9 @@ highlight_to_str() {
             done
         fi
     done
-    echo -n $str
+    # print -r, not echo: zsh's echo would turn a \a typed in the command
+    # into a real bell before the running/finished lines print it.
+    print -rn -- $str
 }
 
 # Highlight the command using fast-syntax-highlighting
