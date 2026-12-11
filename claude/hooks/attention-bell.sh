@@ -67,22 +67,26 @@ for _ in 1 2 3 4 5; do
   [[ -z $pid || $pid -le 1 ]] && break
   tty=$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')
   if [[ -n $tty && $tty != '??' ]]; then
-    # One id per tty, so a later escape can close it.
-    id="claude-$tty"
+    # The marker holds the id of the notification up on this tty, so a
+    # later escape can close it. Each notification gets a fresh id: kitty
+    # drops a new one posted under an id it already closed.
     marker=$up/$tty
+    last=$(cat "$marker" 2>/dev/null)
     if [[ ${action:-} == clear ]]; then
       [[ -e $marker ]] || exit 0
       rm -f "$marker"
-      printf '\033]99;i=%s:p=close;\033\\' "$id" >"/dev/$tty" 2>/dev/null
+      [[ -n $last ]] &&
+        printf '\033]99;i=%s:p=close;\033\\' "$last" >"/dev/$tty" 2>/dev/null
       exit 0
     fi
-    mkdir -p "$up" 2>/dev/null && : >"$marker"
+    id="claude-$tty-$$"
+    mkdir -p "$up" 2>/dev/null && printf '%s' "$id" >"$marker"
     skip=${KITTY_BELL_SKIP_DIR:-/tmp/kitty-bell-skip}
     mkdir -p "$skip" 2>/dev/null && : >"$skip/$tty"
     # OSC 99 in two parts: the title (d=0: more to come), then the body.
     # Close the tty's previous one first, so they never pile up.
     {
-      printf '\033]99;i=%s:p=close;\033\\' "$id"
+      [[ -n $last ]] && printf '\033]99;i=%s:p=close;\033\\' "$last"
       printf '\033]99;i=%s:d=0;Claude Code\033\\' "$id"
       printf '\033]99;i=%s:p=body;%s\033\\' "$id" "$body"
       printf '\a'
