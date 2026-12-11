@@ -14,7 +14,11 @@ local M = {}
 
 M.POLL = 1
 M.EVERY = 5
-M.SOUND = "/System/Library/Sounds/Glass.aiff"
+-- A system sound by name, per Mac: each sets its own once, so the two
+-- Macs are easy to tell apart by ear (dot-ndu). Unset, it is Glass.
+--   hs -c 'hs.settings.set("nag.sound", "Submarine")'
+M.SOUND = "Glass"
+M.SOUND_SETTING = "nag.sound"
 M.SLOW = 1
 M.BACKOFF = 15
 
@@ -120,7 +124,9 @@ end
 -- play again. Sound and timer are held on the module so neither is
 -- collected mid-play.
 local function beep()
-  M.sound = hs.sound.getByFile(M.SOUND)
+  local name = hs.settings.get(M.SOUND_SETTING) or M.SOUND
+  M.sound = hs.sound.getByFile("/System/Library/Sounds/" .. name .. ".aiff")
+    or hs.sound.getByFile("/System/Library/Sounds/" .. M.SOUND .. ".aiff")
   M.sound:volume(1)
   local out = speakers()
   if out then

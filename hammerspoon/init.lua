@@ -13,6 +13,7 @@ for _, name in ipairs({
   "mouse",
   "notify",
   "screen",
+  "settings",
   "sound",
   "timer",
   "window",
