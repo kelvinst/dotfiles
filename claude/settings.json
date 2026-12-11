@@ -19,15 +19,6 @@
             "command": "bash \"$HOME/.claude/hooks/pkill-guard.sh\""
           }
         ]
-      },
-      {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$HOME/.claude/hooks/attention-bell.sh\""
-          }
-        ]
       }
     ],
     "UserPromptSubmit": [
@@ -44,27 +35,6 @@
           {
             "type": "command",
             "command": "bash \"$HOME/.claude/hooks/katapult-links-prompt.sh\""
-          }
-        ]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "permission_prompt|elicitation_dialog",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$HOME/.claude/hooks/attention-bell.sh\""
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$HOME/.claude/hooks/attention-bell.sh\""
           }
         ]
       }
