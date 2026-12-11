@@ -154,20 +154,30 @@ end
 -- Persistent, like every Hammerspoon alert, so the beeps above keep going
 -- until it is dismissed. Clicking it opens that session through the app's
 -- own claude://code/continue?session=<id> link; with no session id, it
--- just brings the app forward. The callback lives here, not in the hs -c
--- snippet, so it still runs after a reload.
+-- just brings the app forward.
+--
+-- A reload starts a fresh Lua state and drops a callback passed straight
+-- to hs.notify.new, so an alert still up then would open nothing. The
+-- click goes through a registered tag instead, which comes back with the
+-- config, and the alert carries the session id in its subtitle for the
+-- callback to read back.
 M.CLAUDE = "com.anthropic.claudefordesktop"
+M.CLAUDE_TAG = "nagClaudeOpen"
+
+local function openClaude(note)
+  local session = note:subTitle() or ""
+  if session:match("^local_[%w-]+$") then
+    hs.urlevent.openURL("claude://code/continue?session=" .. session)
+  else
+    hs.application.launchOrFocusByBundleID(M.CLAUDE)
+  end
+end
 
 function M.claude(body, session)
   hs.notify
-    .new(function()
-      if session and session:match("^local_[%w-]+$") then
-        hs.urlevent.openURL("claude://code/continue?session=" .. session)
-      else
-        hs.application.launchOrFocusByBundleID(M.CLAUDE)
-      end
-    end, {
+    .new(M.CLAUDE_TAG, {
       title = "Claude Code",
+      subTitle = session or "",
       informativeText = body,
       withdrawAfter = 0,
     })
@@ -175,6 +185,7 @@ function M.claude(body, session)
 end
 
 function M.start()
+  hs.notify.register(M.CLAUDE_TAG, openClaude)
   M.state = M.machine()
   -- Held on the module table: a collected timer never fires.
   -- A call to a hung Notification Center blocks Hammerspoon's main thread
