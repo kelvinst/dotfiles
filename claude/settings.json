@@ -48,6 +48,17 @@
         ]
       }
     ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$HOME/.claude/hooks/attention-bell.sh\""
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
