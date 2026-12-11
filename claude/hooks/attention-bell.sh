@@ -15,7 +15,7 @@
 # only show while it is in the background (by its own idea of it: a click
 # on a Hammerspoon alert makes Hammerspoon the active app). So there the
 # hook always posts through Hammerspoon (nag.claude in hammerspoon/nag.lua:
-# persistent, and a click brings Claude forward), and the app's own
+# persistent, and a click opens the session), and the app's own
 # banners are off in its settings (dot-ndu).
 
 # Headless runs (`claude -p`, the SDK) wait on nobody.
@@ -32,7 +32,10 @@ esac
 
 if [[ ${CLAUDE_CODE_ENTRYPOINT:-} == claude-desktop ]]; then
   hs=$(command -v hs || echo "$HOME/.local/bin/hs")
-  "$hs" -t 3 -c "nag.claude('$body')" </dev/null >/dev/null 2>&1
+  # The session id makes a click open this session, not just the app.
+  session=${CLAUDE_CODE_HOST_SESSION_ID:-}
+  [[ $session =~ ^local_[A-Za-z0-9-]+$ ]] || session=
+  "$hs" -t 3 -c "nag.claude('$body', '$session')" </dev/null >/dev/null 2>&1
   exit 0
 fi
 

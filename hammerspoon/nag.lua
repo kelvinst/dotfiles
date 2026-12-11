@@ -147,18 +147,25 @@ end
 
 -- A "Claude Code" notification for Claude's attention hook in the desktop
 -- app (claude/hooks/attention-bell.sh, dot-ndu), which has no terminal to
--- post one through: `hs -c 'nag.claude("<what happened>")'`. Persistent,
--- like every Hammerspoon alert, so the beeps above keep going until it is
--- dismissed. Clicking it brings the Claude app forward; which session
--- needs you is not something the app lets anyone open from outside. The
--- callback lives here, not in the hs -c snippet, so it still runs after a
--- reload.
+-- post one through:
+--
+--   hs -c 'nag.claude("<what happened>", "local_<session id>")'
+--
+-- Persistent, like every Hammerspoon alert, so the beeps above keep going
+-- until it is dismissed. Clicking it opens that session through the app's
+-- own claude://code/continue?session=<id> link; with no session id, it
+-- just brings the app forward. The callback lives here, not in the hs -c
+-- snippet, so it still runs after a reload.
 M.CLAUDE = "com.anthropic.claudefordesktop"
 
-function M.claude(body)
+function M.claude(body, session)
   hs.notify
     .new(function()
-      hs.application.launchOrFocusByBundleID(M.CLAUDE)
+      if session and session:match("^local_[%w-]+$") then
+        hs.urlevent.openURL("claude://code/continue?session=" .. session)
+      else
+        hs.application.launchOrFocusByBundleID(M.CLAUDE)
+      end
     end, {
       title = "Claude Code",
       informativeText = body,
