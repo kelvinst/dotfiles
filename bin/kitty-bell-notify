@@ -23,26 +23,44 @@ done
 
 # KITTY_CHILD_CMDLINE is the window's argv joined the way Python's
 # shlex.join does it; rebuild that from each window's cmdline to match.
-# Several windows can share one (every tab starts the same shell): prefer
-# the focused one, then the first. No match at all still notifies, through
-# the focused (or first) window.
+# Several windows can share one (every tab starts the same shell): the
+# candidates come focused first, then in order. No match at all falls back
+# to every window.
 pick='
   def q: if test("^[A-Za-z0-9_@%+=:,./-]+$") then .
     else "\u0027" + gsub("\u0027"; "\u0027\"\u0027\"\u0027") + "\u0027" end;
   [.[] | .tabs[] | .title as $tab | .windows[] | . + {tab: $tab}] as $all
   | ([$all[] | select((.cmdline | map(q) | join(" ")) == $cmd)]
      | if length > 0 then . else $all end) as $w
-  | first(($w[] | select(.is_focused)), $w[])
+  | ($w[] | select(.is_focused)), ($w[] | select(.is_focused | not))
   | "\(.pid)\t\(.tab)"
 '
-IFS=$'\t' read -r pid tab < <(
+ttys=() tabs=()
+while IFS=$'\t' read -r pid tab; do
+  tty=$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')
+  [[ -n $tty && $tty != '??' ]] || continue
+  ttys+=("$tty") tabs+=("$tab")
+done < <(
   kitten @ --to "unix:$socket" ls 2>/dev/null |
     jq -r --arg cmd "${KITTY_CHILD_CMDLINE:-}" "$pick"
 )
-[[ -n ${pid:-} ]] || exit 0
+((${#ttys[@]} > 0)) || exit 0
 
-tty=$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')
-[[ -n $tty && $tty != '??' ]] || exit 0
+# Claude's attention-bell hook posts its own "Claude Code" notification
+# with the bell, and leaves a marker for its tty: that bell is announced
+# already. Any candidate may be the one that rang, so a fresh marker on
+# any of them skips it. Older than 10s, a marker is stale (the bell never
+# came) and goes.
+skip=${KITTY_BELL_SKIP_DIR:-/tmp/kitty-bell-skip}
+for tty in "${ttys[@]}"; do
+  marker=$skip/$tty
+  [[ -e $marker ]] || continue
+  age=$(($(date +%s) - $(stat -f %m "$marker" 2>/dev/null || echo 0)))
+  rm -f "$marker"
+  ((age <= 10)) && exit 0
+done
+
+tty=${ttys[0]} tab=${tabs[0]}
 
 # OSC 99 ends at ESC or BEL; keep both out of the title.
 title=$(printf '%s' "🔔 ${tab:-kitty}" | tr -d '\033\007')

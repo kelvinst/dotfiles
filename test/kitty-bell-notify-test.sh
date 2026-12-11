@@ -31,15 +31,18 @@ win() { # id pid focused tab cmdline-json
 case_() { # name tabs-json child-cmdline want-tty want-title
   local name=$1
   rm -f "$SANDBOX/dev/"*
+  mkdir -p "$SANDBOX/skip"
   printf '[{"tabs":[%s]}]' "$2" >"$SANDBOX/ls.json"
   : >"$SANDBOX/sock"
   PATH="$SANDBOX/bin:$PATH" KITTEN_LS="$SANDBOX/ls.json" \
     KITTY_BELL_SOCKET="$SANDBOX/sock" KITTY_BELL_DEV="$SANDBOX/dev" \
+    KITTY_BELL_SKIP_DIR="$SANDBOX/skip" \
     KITTY_CHILD_CMDLINE="$3" "$ROOT/bin/kitty-bell-notify"
   local got
   got=$(cd "$SANDBOX/dev" && for f in *; do [[ -e $f ]] &&
     printf '%s %s' "$f" "$(sed $'s/^\033]99;;//;s/\033\\\\$//' "$f")"; done)
-  if [[ $got == "$4 $5" ]]; then
+  [[ -n $got ]] || got="(none)"
+  if [[ $got == "$4 $5" || ($4 == "(none)" && $got == "(none)") ]]; then
     echo "ok   $name"
   else
     printf 'FAIL %s\n     want: %s\n     got:  %s\n' "$name" "$4 $5" "$got"
@@ -63,5 +66,20 @@ case_ "several matches, none focused: the first" \
 case_ "no match still notifies through the focused window" \
   "$(win 1 11 false one "$ZSH"),$(win 2 22 true two "$ZSH")" \
   "vim notes.md" tty22 "🔔 two"
+
+: >"$SANDBOX/skip/tty22"
+case_ "a bell the Claude hook announced posts nothing" \
+  "$(win 1 11 false one "$ZSH"),$(win 2 22 true two "$ZSH")" \
+  "zsh" "(none)" ""
+[[ -e $SANDBOX/skip/tty22 ]] && { echo "FAIL marker not removed"; failures=$((failures + 1)); }
+: >"$SANDBOX/skip/tty22"
+touch -t 202001010000 "$SANDBOX/skip/tty22"
+: >"$SANDBOX/skip/tty11"
+case_ "a marker on another matching window still skips" \
+  "$(win 1 11 false one "$ZSH"),$(win 2 22 true two "$ZSH")" \
+  "/bin/zsh" "(none)" ""
+case_ "a stale marker doesn't silence the next bell" \
+  "$(win 1 11 false one "$ZSH"),$(win 2 22 true two "$ZSH")" \
+  "zsh" tty22 "🔔 two"
 
 exit $((failures > 0))
