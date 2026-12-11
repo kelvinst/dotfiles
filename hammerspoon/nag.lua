@@ -145,6 +145,28 @@ local function beep()
   M.sound:play()
 end
 
+-- A "Claude Code" notification for Claude's attention hook in the desktop
+-- app (claude/hooks/attention-bell.sh, dot-ndu), which has no terminal to
+-- post one through: `hs -c 'nag.claude("<what happened>")'`. Persistent,
+-- like every Hammerspoon alert, so the beeps above keep going until it is
+-- dismissed. Clicking it brings the Claude app forward; which session
+-- needs you is not something the app lets anyone open from outside. The
+-- callback lives here, not in the hs -c snippet, so it still runs after a
+-- reload.
+M.CLAUDE = "com.anthropic.claudefordesktop"
+
+function M.claude(body)
+  hs.notify
+    .new(function()
+      hs.application.launchOrFocusByBundleID(M.CLAUDE)
+    end, {
+      title = "Claude Code",
+      informativeText = body,
+      withdrawAfter = 0,
+    })
+    :send()
+end
+
 function M.start()
   M.state = M.machine()
   -- Held on the module table: a collected timer never fires.

@@ -11,6 +11,7 @@ for _, name in ipairs({
   "audiodevice",
   "axuielement",
   "mouse",
+  "notify",
   "screen",
   "sound",
   "timer",

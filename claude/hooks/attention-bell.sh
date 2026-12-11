@@ -11,10 +11,12 @@
 # tab-titled notification through kitty-bell-notify, so the hook leaves a
 # marker for that tty and kitty-bell-notify skips the bell it announces.
 #
-# In the Claude desktop app there is no tty. The app posts its own banners,
-# but only while it is in the background; with it in front and nobody
-# looking, nothing showed. So there, and only while Claude is the frontmost
-# app, the hook posts through Hammerspoon instead (dot-ndu).
+# In the Claude desktop app there is no tty, and the app's own banners
+# only show while it is in the background (by its own idea of it: a click
+# on a Hammerspoon alert makes Hammerspoon the active app). So there the
+# hook always posts through Hammerspoon (nag.claude in hammerspoon/nag.lua:
+# persistent, and a click brings Claude forward), and the app's own
+# banners are off in its settings (dot-ndu).
 
 # Headless runs (`claude -p`, the SDK) wait on nobody.
 [[ ${CLAUDE_CODE_ENTRYPOINT:-} == sdk* ]] && exit 0
@@ -29,11 +31,8 @@ case $event in
 esac
 
 if [[ ${CLAUDE_CODE_ENTRYPOINT:-} == claude-desktop ]]; then
-  front=$(lsappinfo info -only bundleid "$(lsappinfo front)" 2>/dev/null)
-  [[ $front == *com.anthropic.claudefordesktop* ]] || exit 0
   hs=$(command -v hs || echo "$HOME/.local/bin/hs")
-  "$hs" -t 3 -c "hs.notify.new({title = 'Claude Code', informativeText = '$body', withdrawAfter = 0}):send()" \
-    </dev/null >/dev/null 2>&1
+  "$hs" -t 3 -c "nag.claude('$body')" </dev/null >/dev/null 2>&1
   exit 0
 fi
 
