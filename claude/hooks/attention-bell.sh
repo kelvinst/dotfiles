@@ -1,7 +1,10 @@
 #!/bin/bash
 # Hook (Stop, PreToolUse on AskUserQuestion, Notification on permission
 # prompts): whenever Claude stops and needs the user, post a "Claude Code"
-# notification saying what happened.
+# notification saying what happened. Also (UserPromptSubmit, PostToolUse):
+# once the user deals with it — sends the session a message, answers the
+# question, approves the tool — take that notification away again
+# (dot-ndu).
 #
 # In kitty it goes out as a kitty notification (OSC 99) on Claude's tty,
 # with the terminal bell so kitty flashes and requests attention even when
@@ -25,17 +28,32 @@
 # message, which can name AskUserQuestion or Notification itself.
 event=$(jq -r '"\(.hook_event_name) \(.tool_name // "")"' 2>/dev/null)
 case $event in
+  UserPromptSubmit* | PostToolUse*) action=clear ;;
   "PreToolUse AskUserQuestion") body="Claude is asking a question" ;;
   Notification*) body="Claude needs your permission" ;;
   *) body="Claude just finished working" ;;
 esac
 
+# One marker per session (desktop) or tty (kitty) while its notification
+# is up: PostToolUse runs after every tool, and with no marker it stops
+# here, before any hs or tty work.
+up=${CLAUDE_ATTENTION_DIR:-/tmp/claude-attention}
+
 if [[ ${CLAUDE_CODE_ENTRYPOINT:-} == claude-desktop ]]; then
-  hs=$(command -v hs || echo "$HOME/.local/bin/hs")
   # The session id makes a click open this session, not just the app.
   session=${CLAUDE_CODE_HOST_SESSION_ID:-}
   [[ $session =~ ^local_[A-Za-z0-9-]+$ ]] || session=
-  "$hs" -t 3 -c "nag.claude('$body', '$session')" </dev/null >/dev/null 2>&1
+  marker=$up/${session:-desktop}
+  if [[ ${action:-} == clear ]]; then
+    [[ -e $marker ]] || exit 0
+    rm -f "$marker"
+    call="nag.claudeDone('$session')"
+  else
+    mkdir -p "$up" 2>/dev/null && : >"$marker"
+    call="nag.claude('$body', '$session')"
+  fi
+  hs=$(command -v hs || echo "$HOME/.local/bin/hs")
+  "$hs" -t 3 -c "$call" </dev/null >/dev/null 2>&1
   exit 0
 fi
 
@@ -49,11 +67,22 @@ for _ in 1 2 3 4 5; do
   [[ -z $pid || $pid -le 1 ]] && break
   tty=$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')
   if [[ -n $tty && $tty != '??' ]]; then
+    # One id per tty, so a later escape can close it.
+    id="claude-$tty"
+    marker=$up/$tty
+    if [[ ${action:-} == clear ]]; then
+      [[ -e $marker ]] || exit 0
+      rm -f "$marker"
+      printf '\033]99;i=%s:p=close;\033\\' "$id" >"/dev/$tty" 2>/dev/null
+      exit 0
+    fi
+    mkdir -p "$up" 2>/dev/null && : >"$marker"
     skip=${KITTY_BELL_SKIP_DIR:-/tmp/kitty-bell-skip}
     mkdir -p "$skip" 2>/dev/null && : >"$skip/$tty"
     # OSC 99 in two parts: the title (d=0: more to come), then the body.
-    id="claude-$$"
+    # Close the tty's previous one first, so they never pile up.
     {
+      printf '\033]99;i=%s:p=close;\033\\' "$id"
       printf '\033]99;i=%s:d=0;Claude Code\033\\' "$id"
       printf '\033]99;i=%s:p=body;%s\033\\' "$id" "$body"
       printf '\a'

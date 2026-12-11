@@ -46,6 +46,14 @@
             "command": "bash \"$HOME/.claude/hooks/katapult-links-prompt.sh\""
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$HOME/.claude/hooks/attention-bell.sh\""
+          }
+        ]
       }
     ],
     "Notification": [
@@ -60,6 +68,16 @@
       }
     ],
     "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$HOME/.claude/hooks/attention-bell.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
       {
         "hooks": [
           {

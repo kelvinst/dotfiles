@@ -179,7 +179,20 @@ local function openClaude(note)
   end
 end
 
+-- Once you deal with it (answer the question, approve the tool, or send
+-- the session a message), the hook calls nag.claudeDone(session) and the
+-- alert goes away (dot-ndu). A new alert replaces the session's old one,
+-- so they never pile up.
+function M.claudeDone(session)
+  for _, note in ipairs(hs.notify.deliveredNotifications()) do
+    if note:title() == "Claude Code" and note:subTitle() == (session or "") then
+      note:withdraw()
+    end
+  end
+end
+
 function M.claude(body, session)
+  M.claudeDone(session)
   hs.notify
     .new(M.CLAUDE_TAG, {
       title = "Claude Code",
