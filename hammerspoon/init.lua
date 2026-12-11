@@ -37,6 +37,6 @@ windowhints = require("windowhints")
 -- Double-tap Control/Command/Option for Return/Space/Backspace; replaces
 -- the old Karabiner rules (dot-p45).
 doubletap = require("doubletap").start()
--- Beep when a notification shows, then every 15s while a persistent alert
+-- Beep when a notification shows, then every 5s while a persistent alert
 -- waits (dot-zdq).
 nag = require("nag").start()

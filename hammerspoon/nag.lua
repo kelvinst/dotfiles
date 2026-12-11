@@ -5,14 +5,15 @@
 -- again every EVERY seconds for as long as one stays up.
 --
 -- Notification Center shows notifications in its own windows, and has
--- none while nothing is on screen. A window still up after EVERY seconds
--- is a persistent alert: banners go away on their own well before that.
+-- none while nothing is on screen. Banners go away on their own after about
+-- 5s, so one can get a second beep as it leaves; a persistent alert keeps
+-- beeping until it is dismissed.
 -- The Notification Center list (the clock click) is a window too; nothing
 -- beeps while it is open.
 local M = {}
 
 M.POLL = 1
-M.EVERY = 15
+M.EVERY = 5
 M.SOUND = "/System/Library/Sounds/Glass.aiff"
 M.SLOW = 1
 M.BACKOFF = 15
