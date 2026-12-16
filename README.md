@@ -239,8 +239,25 @@ My new, simplified, dotfiles
 1. Install [JankyBorders](https://github.com/FelixKratz/JankyBorders)
 
    ```shell
-   brew tap FelixKratz/formulae && brew install borders
+   brew tap felixkratz/formulae
+   brew trust felixkratz/formulae
+   brew install felixkratz/formulae/borders
    ```
+
+   `brew trust` is required, or brew refuses to load the formula. `borders`
+   only starts when AeroSpace launches (`after-startup-command` in
+   `aerospace.toml`), so on first install run `borders` by hand or restart
+   AeroSpace.
+
+1. Let cmd+ctrl+drag move a window from anywhere in it:
+
+   ```shell
+   defaults write -g NSWindowShouldDragOnGesture -bool true
+   ```
+
+   It takes effect after a logout/login (or restarting the app). AeroSpace
+   still snaps tiled windows back into the layout, so only floating windows
+   move freely.
 
 1. Install the sandbox the `cl` and `cx` aliases run Claude Code and Codex in:
    [ai-jail](https://github.com/akitaonrails/ai-jail). `make install` copies
