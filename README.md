@@ -246,7 +246,7 @@ My new, simplified, dotfiles
 
    `brew trust` is required, or brew refuses to load the formula. `borders`
    only starts when AeroSpace launches (`after-startup-command` in
-   `aerospace.toml`), so on first install run `borders` by hand or restart
+   `aerospace.toml`, with its colors and width), so on first install restart
    AeroSpace.
 
 1. Let cmd+ctrl+drag move a window from anywhere in it:
