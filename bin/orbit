@@ -3,6 +3,9 @@
 
 set -eu
 
+# Callers like kitty kittens run with a minimal PATH that lacks Homebrew.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+
 # Detach stdin from whatever the caller inherited. Without this, aerospace
 # CLI subcommands read stdin by default to batch further commands — when
 # orbit is launched by something like vim's `jobstart` (stdin = open pipe,
