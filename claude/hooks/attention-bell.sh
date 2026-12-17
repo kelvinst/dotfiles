@@ -32,8 +32,8 @@
 event=$(jq -r '"\(.hook_event_name) \(.tool_name // "")"' 2>/dev/null)
 case $event in
   UserPromptSubmit* | PostToolUse* | PermissionDenied*) action=clear ;;
-  "PreToolUse AskUserQuestion") body="Claude is asking a question" ;;
-  Notification*) body="Claude needs your permission" ;;
+  "PreToolUse AskUserQuestion") body="Claude is asking a question" kind=ask ;;
+  Notification*) body="Claude needs your permission" kind=perm ;;
   *) body="Claude just finished working" kind=stop ;;
 esac
 
@@ -41,6 +41,26 @@ esac
 # is up: PostToolUse runs after every tool, and with no marker it stops
 # here, before any hs or tty work.
 up=${CLAUDE_ATTENTION_DIR:-/tmp/claude-attention}
+
+# Claude can fire the same event twice at once (two permission
+# notifications for one prompt): runs for one marker take turns, and a
+# post the same as the one just made skips.
+lock() {
+  mkdir -p "$up" 2>/dev/null
+  local n=0
+  held=$1.lock
+  until mkdir "$held" 2>/dev/null; do
+    ((n++ > 40)) && break
+    sleep 0.05
+  done
+  trap 'rmdir "$held" 2>/dev/null' EXIT
+}
+# Posted the same kind for this marker in the last 3s?
+again() {
+  [[ -e $1 ]] || return 1
+  local age=$(($(date +%s) - $(stat -f %m "$1" 2>/dev/null || echo 0)))
+  ((age <= 3)) && [[ $(cat "$1" 2>/dev/null) == *" $2" || $(cat "$1" 2>/dev/null) == "$2" ]]
+}
 
 if [[ ${CLAUDE_CODE_ENTRYPOINT:-} == claude-desktop ]]; then
   # The session id makes a click open this session, not just the app.
@@ -52,7 +72,9 @@ if [[ ${CLAUDE_CODE_ENTRYPOINT:-} == claude-desktop ]]; then
     rm -f "$marker"
     call="nag.claudeDone('$session')"
   else
-    mkdir -p "$up" 2>/dev/null && : >"$marker"
+    lock "$marker"
+    again "$marker" "$kind" && exit 0
+    printf '%s' "$kind" >"$marker"
     call="nag.claude('$body', '$session')"
   fi
   hs=$(command -v hs || echo "$HOME/.local/bin/hs")
@@ -72,6 +94,8 @@ for _ in 1 2 3 4 5; do
     # close it. Each notification gets a fresh id: kitty drops a new one
     # posted under an id it already closed.
     marker=$up/kitty-${KITTY_WINDOW_ID:-$tty}
+    lock "$marker"
+    [[ ${action:-} != clear ]] && again "$marker" "$kind" && exit 0
     read -r _ last _ <"$marker" 2>/dev/null
     if [[ ${action:-} == clear ]]; then
       [[ -e $marker ]] || exit 0
@@ -82,7 +106,7 @@ for _ in 1 2 3 4 5; do
     fi
     id="claude-$tty-$$"
     mkdir -p "$up" 2>/dev/null &&
-      printf '%s %s %s\n' "$tty" "$id" "${kind:-wait}" >"$marker"
+      printf '%s %s %s\n' "$tty" "$id" "$kind" >"$marker"
     skip=${KITTY_BELL_SKIP_DIR:-/tmp/kitty-bell-skip}
     mkdir -p "$skip" 2>/dev/null && : >"$skip/$tty"
     # OSC 99 in two parts: the title (d=0: more to come), then the body.
