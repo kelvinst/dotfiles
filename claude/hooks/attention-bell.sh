@@ -42,6 +42,15 @@ esac
 # here, before any hs or tty work.
 up=${CLAUDE_ATTENTION_DIR:-/tmp/claude-attention}
 
+# Debug log, only when the file exists: touch /tmp/claude-attention.log
+log=${CLAUDE_ATTENTION_LOG:-/tmp/claude-attention.log}
+note() {
+  [[ -f $log ]] || return 0
+  printf '%s %s pid=%s win=%s %s\n' "$(date +%T)" "$event" "$$" \
+    "${KITTY_WINDOW_ID:-}" "$*" >>"$log"
+}
+note start
+
 # Claude can fire the same event twice at once (two permission
 # notifications for one prompt): runs for one marker take turns, and a
 # post the same as the one just made skips.
@@ -97,14 +106,17 @@ for _ in 1 2 3 4 5; do
     lock "$marker"
     [[ ${action:-} != clear ]] && again "$marker" "$kind" && exit 0
     read -r _ last _ <"$marker" 2>/dev/null
+    note "tty=$tty marker=$(cat "$marker" 2>/dev/null)"
     if [[ ${action:-} == clear ]]; then
       [[ -e $marker ]] || exit 0
       rm -f "$marker"
+      note "close $last"
       [[ -n ${last:-} ]] &&
         printf '\033]99;i=%s:p=close;\033\\' "$last" >"/dev/$tty" 2>/dev/null
       exit 0
     fi
     id="claude-$tty-$$"
+    note "post $id"
     mkdir -p "$up" 2>/dev/null &&
       printf '%s %s %s\n' "$tty" "$id" "$kind" >"$marker"
     skip=${KITTY_BELL_SKIP_DIR:-/tmp/kitty-bell-skip}
