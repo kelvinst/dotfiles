@@ -9,7 +9,7 @@
 # In kitty it goes out as a kitty notification (OSC 99) on Claude's tty,
 # with the terminal bell so kitty flashes and requests attention even when
 # its window is focused. Claude's own kitty notifications are off
-# (preferredNotifChannel in ~/.claude.json): one this hook can't close
+# (preferredNotifChannel in claude/settings.json): one this hook can't close
 # would stay up after the permission it asked for is given. The bell would
 # otherwise become a second, tab-titled notification through
 # kitty-bell-notify, so the hook leaves a marker for that tty and
