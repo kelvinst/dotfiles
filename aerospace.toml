@@ -264,6 +264,7 @@ on-mode-changed = []
     # Takes over macOS's show/hide Dock shortcut.
     alt-cmd-d = 'exec-and-forget kvm relink'
     cmd-ctrl-f = 'exec-and-forget orbit open com.apple.finder'
+    cmd-ctrl-h = 'exec-and-forget orbit open gg.chonk.Chonk'
     cmd-ctrl-k = 'exec-and-forget orbit open -g io.zsa.keymapp'
     cmd-ctrl-m = 'exec-and-forget orbit open -p com.apple.mail'
     cmd-ctrl-n = 'exec-and-forget orbit open com.apple.Notes'
