@@ -10,11 +10,15 @@ for _, name in ipairs({
   "application",
   "audiodevice",
   "axuielement",
+  "eventtap",
+  "fs",
+  "json",
   "mouse",
   "notify",
   "screen",
   "settings",
   "sound",
+  "task",
   "timer",
   "window",
 }) do
@@ -42,3 +46,6 @@ doubletap = require("doubletap").start()
 -- Beep when a notification shows, then every 5s while a persistent alert
 -- waits (dot-zdq).
 nag = require("nag").start()
+-- Close Claude's "finished working" kitty notification on a click or key
+-- in its focused window (dot-ndu).
+kittyattention = require("kittyattention").start()
