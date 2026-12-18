@@ -20,6 +20,7 @@ for _, name in ipairs({
   "sound",
   "task",
   "timer",
+  "urlevent",
   "window",
 }) do
   require("hs." .. name)
@@ -49,3 +50,5 @@ nag = require("nag").start()
 -- Close Claude's "finished working" kitty notification on a click or key
 -- in its focused window (dot-ndu).
 kittyattention = require("kittyattention").start()
+-- hammerspoon://chonk-review?path=... opens a project for review in Chonk.
+chonk = require("chonk").start()
