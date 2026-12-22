@@ -5,9 +5,13 @@
 -- Notification Center draws them in its own windows, in tree order from
 -- the top. A single one has the AXNotificationCenterAlert subrole and a
 -- stack AXNotificationCenterAlertStack; AXPress on an alert is the click
--- that opens it, on a stack the one that expands it. The expanded
--- notifications only show up in the tree once the stack has animated
--- open, so the second press polls for them.
+-- that opens it, on a stack the one that expands it.
+--
+-- An expanded stack is a group holding a heading (the app), a Show Less
+-- button and its notifications. It only shows up in the tree once the
+-- stack has animated open, so the second press polls for that group and
+-- takes the first notification inside it: any other notification on screen
+-- could be found before it while it opens.
 local M = {}
 
 M.HOTKEY_KEY = "g"
@@ -15,8 +19,9 @@ M.HOTKEY_MODS = { cmd = true, ctrl = true }
 M.NC = "com.apple.notificationcenterui"
 M.ALERT = "AXNotificationCenterAlert"
 M.STACK = "AXNotificationCenterAlertStack"
--- How often, and how many times, to look for a stack's first notification
--- after expanding it.
+M.SHOW_LESS = "Show Less"
+-- How often, and how many times, to look for a stack's notifications after
+-- expanding it.
 M.STEP = 0.1
 M.TRIES = 15
 
@@ -57,6 +62,54 @@ local function find(only)
   return nil
 end
 
+-- The first expanded stack in tree order: the group with a Show Less
+-- button among its children. Returns the group, its first notification
+-- (nil when none is left) and the button.
+local function expanded(el, depth)
+  if depth > 12 then
+    return nil
+  end
+  local children = el:attributeValue("AXChildren") or {}
+  local button, alert
+  for _, child in ipairs(children) do
+    local desc = child:attributeValue("AXDescription") or ""
+    if
+      child:attributeValue("AXRole") == "AXButton"
+      and desc:find(M.SHOW_LESS, 1, true)
+    then
+      button = button or child
+    elseif child:attributeValue("AXSubrole") == M.ALERT then
+      alert = alert or child
+    end
+  end
+  if button then
+    return el, alert, button
+  end
+  for _, child in ipairs(children) do
+    local group, a, b = expanded(child, depth + 1)
+    if group then
+      return group, a, b
+    end
+  end
+  return nil
+end
+
+local function findExpanded()
+  local app = hs.application.get(M.NC)
+  if not app then
+    return nil
+  end
+  local windows =
+    hs.axuielement.applicationElement(app):attributeValue("AXWindows") or {}
+  for _, w in ipairs(windows) do
+    local group, alert, button = expanded(w, 0)
+    if group then
+      return group, alert, button
+    end
+  end
+  return nil
+end
+
 function M.open()
   local el, kind = find()
   if not el then
@@ -73,7 +126,7 @@ function M.open()
   end
   M.poll = hs.timer.doEvery(M.STEP, function()
     tries = tries + 1
-    local alert = find(M.ALERT)
+    local _, alert = findExpanded()
     if alert or tries >= M.TRIES then
       M.poll:stop()
       M.poll = nil
