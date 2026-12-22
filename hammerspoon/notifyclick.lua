@@ -11,7 +11,9 @@
 -- button and its notifications. It only shows up in the tree once the
 -- stack has animated open, so the second press polls for that group and
 -- takes the first notification inside it: any other notification on screen
--- could be found before it while it opens.
+-- could be found before it while it opens. Once that one is open, Show Less
+-- folds what is left back into a stack: nag.lua reads a heading as the
+-- open list and stays quiet while one is up.
 local M = {}
 
 M.HOTKEY_KEY = "g"
@@ -24,6 +26,9 @@ M.SHOW_LESS = "Show Less"
 -- expanding it.
 M.STEP = 0.1
 M.TRIES = 15
+-- How long the opened notification takes to leave the expanded stack
+-- before Show Less folds the rest.
+M.FOLD_DELAY = 0.5
 
 -- The first notification or stack in tree order, or nil. With `only`, the
 -- first one with that subrole.
@@ -110,6 +115,18 @@ local function findExpanded()
   return nil
 end
 
+-- Fold the stack back once the opened notification has left it. A stack
+-- of two folds by itself, leaving a single notification and no button.
+local function fold()
+  M.folding = hs.timer.doAfter(M.FOLD_DELAY, function()
+    M.folding = nil
+    local _, _, button = findExpanded()
+    if button then
+      button:performAction("AXPress")
+    end
+  end)
+end
+
 function M.open()
   local el, kind = find()
   if not el then
@@ -132,6 +149,7 @@ function M.open()
       M.poll = nil
       if alert then
         alert:performAction("AXPress")
+        fold()
       end
     end
   end)
