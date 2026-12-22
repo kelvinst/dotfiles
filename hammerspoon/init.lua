@@ -49,6 +49,6 @@ nag = require("nag").start()
 -- Close Claude's "finished working" kitty notification on a click or key
 -- in its focused window (dot-ndu).
 kittyattention = require("kittyattention").start()
--- cmd-ctrl-a opens the first notification on screen, expanding a stack
+-- cmd-ctrl-g opens the first notification on screen, expanding a stack
 -- first (dot-eid).
 notifyclick = require("notifyclick").start()

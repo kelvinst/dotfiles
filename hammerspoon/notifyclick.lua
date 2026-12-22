@@ -1,4 +1,4 @@
--- cmd-ctrl-a opens the first notification on screen (dot-eid): the top
+-- cmd-ctrl-g opens the first notification on screen (dot-eid): the top
 -- banner or alert, or the top of the Notification Center list while it is
 -- open. A stack expands first, then its first notification opens.
 --
@@ -10,7 +10,7 @@
 -- open, so the second press polls for them.
 local M = {}
 
-M.HOTKEY_KEY = "a"
+M.HOTKEY_KEY = "g"
 M.HOTKEY_MODS = { cmd = true, ctrl = true }
 M.NC = "com.apple.notificationcenterui"
 M.ALERT = "AXNotificationCenterAlert"

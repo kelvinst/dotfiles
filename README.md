@@ -309,7 +309,7 @@ My new, simplified, dotfiles
    mirroring or sharing the display". `bin/kvm` (next step) mirrors the
    built-in onto the Dell, and while a display is mirrored macOS keeps every
    notification off the screen — so `hammerspoon/nag.lua`, which beeps for
-   notifications it sees on screen, stays silent too. cmd-ctrl-a
+   notifications it sees on screen, stays silent too. cmd-ctrl-g
    (`hammerspoon/notifyclick.lua`) opens the first notification on screen,
    expanding a stack first.
 
