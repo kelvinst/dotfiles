@@ -143,7 +143,13 @@ function M.open()
   end
   M.poll = hs.timer.doEvery(M.STEP, function()
     tries = tries + 1
-    local _, alert = findExpanded()
+    -- The pressed stack stays in the tree until it has turned into its
+    -- expanded group; until then, an expanded group found further down
+    -- the list is someone else's.
+    local alert
+    if not el:isValid() or el:attributeValue("AXSubrole") ~= M.STACK then
+      alert = select(2, findExpanded())
+    end
     if alert or tries >= M.TRIES then
       M.poll:stop()
       M.poll = nil
