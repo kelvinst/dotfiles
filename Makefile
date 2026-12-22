@@ -151,7 +151,7 @@ update:
 	cp -r ~/.config/starship.toml ./config/
 	cp -r ~/.config/starship-full.toml ./config/
 	cp -r ~/.hammerspoon/* ./hammerspoon/
-	rm -f ./hammerspoon/katapult-spoon.lua # installed by kelvinst/katapult's make install
+	rm -f ./hammerspoon/katapult-spoon.lua # a leftover copy; kelvinst/katapult installs it
 	mkdir -p ./bin/
 	for f in ./bin/*; do cp -r ~/.local/bin/$$(basename $$f) ./bin/; done
 	mkdir -p ./claude/hooks/

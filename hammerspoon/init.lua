@@ -37,7 +37,9 @@ hs.axuielement.systemWideElement():setTimeout(2)
 -- Monitor switching is off for now: it isn't working well, and it'll be
 -- revisited later (dot-nhy). Uncomment to turn it back on.
 -- monitors = require("monitors")
--- Installed by kelvinst/katapult's `make install`, not kept here.
+-- Installed by kelvinst/katapult's `make install` into ~/.local/share/katapult,
+-- not kept here: this repo's install moves ~/.hammerspoon away wholesale.
+package.path = package.path .. ";" .. os.getenv("HOME") .. "/.local/share/katapult/?.lua"
 katapult = require("katapult-spoon")
 windowhints = require("windowhints")
 -- Double-tap Control/Command/Option for Return/Space/Backspace; replaces
