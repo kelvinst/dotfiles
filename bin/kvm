@@ -176,12 +176,14 @@ local function closeSheet(s)
 end
 '
 
-# Clicks Arrange… on the Displays pane, through Hammerspoon: System Events
-# takes about ten seconds to walk the pane, Hammerspoon half a second. The
-# button's accessibility label doesn't say Arrange, so press the 24pt-tall
-# buttons top to bottom until one opens the sheet, closing any other sheet
-# on the way. Prints "ok" once the sheet is up, "sheet" when one it can't
-# close is in the way, "wait" while the pane isn't ready yet.
+# Presses Arrange… on the Displays pane, through Hammerspoon: System Events
+# takes about ten seconds to walk the pane, Hammerspoon half a second. Only
+# the button labelled Arrange… is ever pressed: trying buttons until one
+# opened the sheet walked the whole sidebar once macOS 27 made its entries
+# look the same. Prints "ok" once the sheet is up, "missing" when the pane
+# has no such button, "pressed" when pressing it opened nothing, "sheet"
+# when a sheet it can't close is in the way, "wait" while the pane loads or
+# after closing a sheet.
 ARRANGE_LUA="$CLOSE_LUA"'
 local app = hs.application.get("com.apple.systempreferences")
 if not app then return "wait" end
@@ -190,10 +192,12 @@ for _, w in ipairs(hs.axuielement.applicationElement(app):attributeValue("AXWind
   if w:attributeValue("AXTitle") == "Displays" then win = w end
 end
 if not win then return "wait" end
-local function find(e, test, out)
-  if test(e) then table.insert(out, e) end
-  for _, k in ipairs(e:attributeValue("AXChildren") or {}) do find(k, test, out) end
-  return out
+local function find(e, test)
+  if test(e) then return e end
+  for _, k in ipairs(e:attributeValue("AXChildren") or {}) do
+    local found = find(k, test)
+    if found then return found end
+  end
 end
 local function sheet()
   for _, k in ipairs(win:attributeValue("AXChildren") or {}) do
@@ -201,9 +205,9 @@ local function sheet()
   end
 end
 local function isArrange(s)
-  return #find(s, function(e)
+  return find(s, function(e)
     return tostring(e:attributeValue("AXValue")):find("Arrange") ~= nil
-  end, {}) > 0
+  end) ~= nil
 end
 local s = sheet()
 if s then
@@ -212,40 +216,25 @@ if s then
   if not closeSheet(s) then return "sheet" end
   return "wait"
 end
-local buttons = find(win, function(e)
-  local size = e:attributeValue("AXSize")
-  -- The Help button is 24pt too, but opens the help viewer and blocks.
-  return e:attributeValue("AXRole") == "AXButton" and size and size.h == 24
-    and e:attributeValue("AXDescription") ~= "Help"
-end, {})
-table.sort(buttons, function(a, b)
-  return a:attributeValue("AXPosition").y < b:attributeValue("AXPosition").y
+local arrange = find(win, function(e)
+  return e:attributeValue("AXRole") == "AXButton"
+    and (e:attributeValue("AXDescription") == "Arrange…" or e:attributeValue("AXTitle") == "Arrange…")
 end)
-for _, b in ipairs(buttons) do
-  b:performAction("AXPress")
-  hs.timer.usleep(300000)
+if not arrange then return "missing" end
+arrange:performAction("AXPress")
+for _ = 1, 20 do
+  hs.timer.usleep(100000)
   s = sheet()
-  if s then
-    if isArrange(s) then return "ok" end
-    if not closeSheet(s) then return "sheet" end
-    -- The next button blocks while the sheet animates away: wait it out
-    -- (up to 1.5s) before pressing on. Returning "wait" instead would start
-    -- over and reopen the same sheet.
-    for _ = 1, 15 do
-      if not sheet() then break end
-      hs.timer.usleep(100000)
-    end
-    if sheet() then return "wait" end
-    hs.timer.usleep(300000)
-  end
+  if s and isArrange(s) then return "ok" end
 end
-return "wait"
+return "pressed"
 '
 
 # Picks the other Mac under "Link keyboard and mouse to" in the Displays
 # pane's + menu, the way you'd link it by hand. Prints "ok" once pressed,
-# "none" when the menu lists no Mac to link, "sheet" when a sheet it can't
-# close is open, "wait" while the pane loads or after closing a sheet.
+# "none" when the menu lists no Mac to link, "missing" when the pane has no
+# + button, "pressed" when pressing it showed no menu, "sheet" when a sheet
+# it can't close is open, "wait" while the pane loads or after closing one.
 LINK_LUA="$CLOSE_LUA"'
 local app = hs.application.get("com.apple.systempreferences")
 if not app then return "wait" end
@@ -271,7 +260,7 @@ local function walk(e)
   for _, k in ipairs(e:attributeValue("AXChildren") or {}) do walk(k) end
 end
 walk(win)
-if not add then return "wait" end
+if not add then return "missing" end
 -- The menu only shows as a child of + while it is open. An earlier pass
 -- that timed out may have left it open; pressing + again would close it.
 local menu = (add:attributeValue("AXChildren") or {})[1]
@@ -295,42 +284,65 @@ for i, it in ipairs(items) do
     end
   end
 end
-if not menu then return "wait" end
+if not menu then return "pressed" end
 menu:performAction("AXCancel")
 return "none"
 '
 
-cmd_relink() {
-  open "x-apple.systempreferences:com.apple.Displays-Settings.extension"
-  command -v hs >/dev/null || die "no hs (Hammerspoon's CLI) to press the link item"
-  local deadline=$((SECONDS + 15)) out
-  while [ "$SECONDS" -lt "$deadline" ]; do
-    out=$(hs -t 5 -c "$LINK_LUA" 2>/dev/null)
-    case $out in
-    ok) return 0 ;;
-    none) die "the Displays + menu lists no Mac to link; is it awake and nearby?" ;;
-    sheet) die "close the sheet open on the Displays pane, then try again" ;;
-    esac
-    sleep 0.5
-  done
-  die "couldn't reach the Displays + menu"
+# Like die, but on screen too: arrange and relink run from a shortcut, where
+# nobody reads stderr. Through osascript, so it shows even when Hammerspoon
+# is what broke; in the background, since it waits for a click.
+die_alert() {
+  osascript -e 'on run argv' \
+    -e 'display alert (item 1 of argv) message (item 2 of argv) giving up after 30' \
+    -e 'end run' "kvm $1 stopped" "$2" >/dev/null 2>&1 &
+  die "$2"
 }
 
-cmd_arrange() {
+# Opens the Displays pane and runs a Lua snippet on it until it prints "ok".
+# $1 the command, $2 the snippet, $3 the control it presses, $4 what to
+# check when that control is missing. Stops with an alert as soon as the
+# pane isn't what the snippet expects, instead of trying again: a control
+# missing for a few seconds (the pane fills in after its window opens), or
+# pressed twice to no effect.
+drive_pane() {
+  local name=$1 lua=$2 control=$3 hint=$4
+  command -v hs >/dev/null || die_alert "$name" "Hammerspoon's hs command is missing, and it's what presses the $control."
   open "x-apple.systempreferences:com.apple.Displays-Settings.extension"
-  command -v hs >/dev/null || die "no hs (Hammerspoon's CLI) to press Arrange…"
-  # The pane takes a moment to load, and Arrange only shows while another
-  # display or Mac is linked. Each call gets a few seconds, so one stuck in
-  # Hammerspoon can't stall the loop.
-  local deadline=$((SECONDS + 10))
+  local deadline=$((SECONDS + ${KVM_PANE_TIMEOUT:-12})) missing='' presses=0 out=''
   while [ "$SECONDS" -lt "$deadline" ]; do
-    case $(hs -t 5 -c "$ARRANGE_LUA" 2>/dev/null) in
+    # hs waits on an open stdin even with -c.
+    out=$(hs -t 5 -c "$lua" 2>/dev/null </dev/null)
+    case $out in
     ok) return 0 ;;
-    sheet) die "close the sheet open on the Displays pane, then try again" ;;
+    none) die_alert "$name" "The Displays + menu lists no Mac to link. Is it awake and nearby?" ;;
+    sheet) die_alert "$name" "Close the sheet open on the Displays pane, then try again." ;;
+    pressed)
+      presses=$((presses + 1))
+      [ "$presses" -lt 2 ] ||
+        die_alert "$name" "Pressing the $control on the Displays pane did nothing. System Settings may have changed in a macOS update."
+      ;;
+    missing)
+      : "${missing:=$SECONDS}"
+      [ $((SECONDS - missing)) -lt "${KVM_MISSING_TIMEOUT:-4}" ] ||
+        die_alert "$name" "There is no $control on the Displays pane. $hint If so, System Settings may have changed in a macOS update."
+      ;;
     esac
     sleep 0.25
   done
-  die "no Arrange… on the Displays pane; is the other Mac linked? (kvm relink)"
+  case $out in
+  wait) die_alert "$name" "The Displays pane didn't open in System Settings." ;;
+  missing | pressed) die_alert "$name" "Couldn't use the $control on the Displays pane in time." ;;
+  *) die_alert "$name" "Hammerspoon didn't answer. Is it running, with Accessibility allowed?" ;;
+  esac
+}
+
+cmd_relink() {
+  drive_pane relink "$LINK_LUA" "+ button" "Is the pane showing your displays?"
+}
+
+cmd_arrange() {
+  drive_pane arrange "$ARRANGE_LUA" "Arrange… button" "Is the other Mac linked (kvm relink)?"
 }
 
 cmd_watch() {

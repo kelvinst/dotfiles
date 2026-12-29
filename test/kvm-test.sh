@@ -93,6 +93,61 @@ expect "toggle: on the other Mac, takes the Dell back and extends" \
   6929 "$MIRRORED_LINE" toggle "m1ddc display $DELL set input 27
 $EXTENDED_LINE"
 
+# arrange and relink: hs prints the lines of hs-says, one per call, the last
+# one over and over; osascript logs its alert, open does nothing.
+cat >"$SANDBOX/bin/hs" <<EOF
+#!/usr/bin/env bash
+echo call >>"$SANDBOX/hs-calls"
+n=\$(wc -l <"$SANDBOX/hs-calls" | tr -d ' ')
+last=\$(wc -l <"$SANDBOX/hs-says" | tr -d ' ')
+sed -n "\$((n < last ? n : last))p" "$SANDBOX/hs-says"
+EOF
+cat >"$SANDBOX/bin/osascript" <<EOF
+#!/usr/bin/env bash
+echo "\${*: -2:1}: \${*: -1}" >>"$SANDBOX/alert"
+EOF
+printf '#!/usr/bin/env bash\n' >"$SANDBOX/bin/open"
+chmod +x "$SANDBOX/bin/"*
+
+# $1 name, $2 command, $3 what hs prints (one line per call), $4 expected
+# exit code, $5 text the alert must have (empty for no alert), $6 most hs
+# calls allowed.
+pane() {
+  rm -f "$SANDBOX/alert" "$SANDBOX/hs-calls"
+  printf '%b\n' "$3" >"$SANDBOX/hs-says"
+  PATH="$SANDBOX/bin:$PATH" KVM_PANE_TIMEOUT=3 KVM_MISSING_TIMEOUT=1 \
+    "$KVM" "$2" 2>>"$SANDBOX/stderr"
+  local rc=$? alert calls
+  # The alert runs in the background: give an expected one up to 3s.
+  for _ in $(seq 30); do
+    [ -n "$5" ] && [ ! -s "$SANDBOX/alert" ] || break
+    sleep 0.1
+  done
+  alert=$(cat "$SANDBOX/alert" 2>/dev/null)
+  calls=$(wc -l <"$SANDBOX/hs-calls" | tr -d ' ')
+  if [ "$rc" = "$4" ] && [ "$calls" -le "$6" ] &&
+    { [ -n "$5" ] && [[ $alert == *"$5"* ]] || [ -z "$5$alert" ]; }; then
+    echo "ok   $1"
+  else
+    printf 'FAIL %s\n  rc %s, %s hs calls, alert: %s\n' "$1" "$rc" "$calls" "$alert"
+    failures=$((failures + 1))
+  fi
+}
+
+for cmd in arrange relink; do
+  pane "$cmd: waits for the pane, then succeeds quietly" \
+    $cmd 'wait\nmissing\nok' 0 "" 3
+  pane "$cmd: control never shows, stops with an alert" \
+    $cmd 'missing' 1 "kvm $cmd stopped: There is no" 12
+  pane "$cmd: presses do nothing, stops at the second" \
+    $cmd 'pressed' 1 "did nothing" 2
+  pane "$cmd: a sheet in the way, stops at once" \
+    $cmd 'sheet' 1 "Close the sheet" 1
+  pane "$cmd: pane never opens, alerts" $cmd 'wait' 1 "didn't open" 20
+  pane "$cmd: Hammerspoon silent, alerts" $cmd '' 1 "didn't answer" 20
+done
+pane "relink: no Mac to link, stops at once" relink 'none' 1 "lists no Mac" 1
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"
   exit 1
