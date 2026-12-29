@@ -347,9 +347,10 @@ My new, simplified, dotfiles
    ```
 
 1. Install [Katapult](https://github.com/kelvinst/katapult): its
-   `make install` puts `katapult` in `~/.local/bin` and `katapult-spoon.lua` in
-   `~/.local/share/katapult`, which `hammerspoon/init.lua` loads to open Katapult links
-   without loading the page (see the step on the default browser below).
+   `make install` puts `katapult` in `~/.local/bin`. `hammerspoon/init.lua`
+   loads `katapult-spoon.lua` straight from the `~/Developer/katapult` checkout
+   to open Katapult links without loading the page (see the step on the default
+   browser below).
 
    ```shell
    git clone https://github.com/kelvinst/katapult.git ~/Developer/katapult
