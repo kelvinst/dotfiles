@@ -72,6 +72,14 @@ install: backup
 	cp -r ./config/tidewave/* ~/.config/tidewave/
 	mkdir -p ~/.hammerspoon/
 	cp -r ./hammerspoon/* ~/.hammerspoon/
+	# backup moved the folder a running Hammerspoon has as its working
+	# directory, and ./?.lua is on its package.path: point it at the new one,
+	# or a reload can load modules from the backup. stdin closed because hs -c
+	# reads it when it is a pipe, and hangs.
+	if pgrep -xq Hammerspoon; then \
+		hs -c 'hs.fs.chdir(os.getenv("HOME") .. "/.hammerspoon")' </dev/null >/dev/null \
+			|| echo "restart Hammerspoon: it still runs from the backup folder"; \
+	fi
 	mkdir -p ~/Library/LaunchAgents/
 	cp -f ./launchagents/com.kelvinst.caps-to-control.plist ~/Library/LaunchAgents/
 	launchctl bootout gui/$$(id -u)/com.kelvinst.caps-to-control 2>/dev/null || true
